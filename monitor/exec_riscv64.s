@@ -74,11 +74,11 @@ TEXT ·Exec(SB),$0-8
 	// save context pointer
 	CSRW(t0, mscratch)
 
-	// allow RDTIME if !secure
+	// allow RDTIME, RDCYCLE if !secure
 	MOVBU	ExecCtx_secure(T0), T1
 	BNEZ	T1, switch
-	MOV	$(1<<1), T1
-	CSRS(t1, scounteren)
+	MOV	$(1<<1|1<<0), T1
+	CSRS(t1, mcounteren)
 switch:
 	// switch to supervisor mode
 	MOV	$const_Supervisor << 11, T1
