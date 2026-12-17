@@ -21,7 +21,6 @@ import (
 
 	"github.com/usbarmory/tamago/dma"
 	"github.com/usbarmory/tamago/riscv64"
-	"github.com/usbarmory/tamago/soc/sifive/fu540"
 )
 
 // RISC-V privilege levels
@@ -33,11 +32,16 @@ const (
 
 var mux sync.Mutex
 
+// cpu is used for PMP and trap vector configuration, which do not depend on
+// any SoC specific CPU state, so that the monitor does not need to import
+// (and initialize) any SoC package.
+var cpu = &riscv64.CPU{}
+
 // defined in exec_riscv64.s
 func monitor()
 
 func init() {
-	if err := fu540.RV64.WritePMP(0, (1<<64)-1, true, true, true, riscv64.PMP_A_TOR, false); err != nil {
+	if err := cpu.WritePMP(0, (1<<64)-1, true, true, true, riscv64.PMP_A_TOR, false); err != nil {
 		panic("could not set PMP default entry")
 	}
 }
@@ -185,7 +189,7 @@ func (ctx *ExecCtx) Schedule() (err error) {
 	defer mux.Unlock()
 
 	// set monitor handlers
-	fu540.RV64.SetExceptionHandler(monitor)
+	cpu.SetExceptionHandler(monitor)
 
 	// grant execution context access to its own memory
 	if pmpEntry, err = ctx.pmp(); err != nil {
@@ -208,7 +212,7 @@ func (ctx *ExecCtx) Schedule() (err error) {
 	Exec(ctx)
 
 	// restore default handlers
-	fu540.RV64.SetExceptionHandler(riscv64.DefaultExceptionHandler)
+	cpu.SetExceptionHandler(riscv64.DefaultExceptionHandler)
 
 	code, irq := ctx.Cause()
 
@@ -292,12 +296,12 @@ func Load(entry uint, mem *dma.Region, secure bool) (ctx *ExecCtx, err error) {
 
 // pmp grants context access to its own memory.
 func (ctx *ExecCtx) pmp() (pmpEntry int, err error) {
-	if err = fu540.RV64.WritePMP(pmpEntry, uint64(ctx.Memory.Start()), false, false, false, riscv64.PMP_A_OFF, false); err != nil {
+	if err = cpu.WritePMP(pmpEntry, uint64(ctx.Memory.Start()), false, false, false, riscv64.PMP_A_OFF, false); err != nil {
 		return
 	}
 	pmpEntry += 1
 
-	if err = fu540.RV64.WritePMP(pmpEntry, uint64(ctx.Memory.End()), true, true, true, riscv64.PMP_A_TOR, false); err != nil {
+	if err = cpu.WritePMP(pmpEntry, uint64(ctx.Memory.End()), true, true, true, riscv64.PMP_A_TOR, false); err != nil {
 		return
 	}
 	pmpEntry += 1
