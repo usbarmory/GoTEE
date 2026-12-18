@@ -75,7 +75,7 @@ TEXT ·Exec(SB),$0-4
 
 restore:
 	// restore VFP registers
-	MOVW	ExecCtx_VFP(R0), R1
+	ADD	$ExecCtx_VFP, R0, R1
 	WORD	$0xecb10b20			// vldm r1!, {d0-d15}
 	WORD	$0xecf10b20			// vldm r1!, {d15-d31}
 	MOVW	ExecCtx_FPSCR(R0), R1
@@ -141,7 +141,7 @@ switch:
 	WORD	$0xeee80a10			/* vmsr fpexc, r0 */		\
 										\
 	/* save VFP registers */						\
-	MOVW	ExecCtx_VFP(R1), R0						\
+	ADD	$ExecCtx_VFP, R1, R0						\
 	WORD	$0xeca00b20			/* vstm r0!, {d0-d15} */	\
 	WORD	$0xece00b20			/* vstm r0!, {d16-d31} */	\
 	WORD	$0xeef10a10			/* vmrs r0, fpscr */		\

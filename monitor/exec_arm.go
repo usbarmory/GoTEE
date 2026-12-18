@@ -19,7 +19,6 @@ import (
 	"fmt"
 	"net/rpc"
 	"runtime"
-	"slices"
 	"strings"
 	"sync"
 
@@ -92,7 +91,7 @@ type ExecCtx struct {
 	ExceptionVector int
 
 	// Floating-point registers
-	VFP   []uint64 // d0-d31
+	VFP   [32]uint64 // d0-d31
 	FPSCR uint32
 	FPEXC uint32
 
@@ -253,6 +252,10 @@ func (ctx *ExecCtx) Run() (err error) {
 			ctx.R15 -= 4
 		}
 
+		if ctx.Shadow != nil {
+			ctx.Shadow.sync(ctx)
+		}
+
 		runtime.Gosched()
 	}
 
@@ -286,7 +289,6 @@ func Load(entry uint, cpu *arm.CPU, mem *dma.Region, secure bool) (ctx *ExecCtx,
 	ctx = &ExecCtx{
 		CPU:    cpu,
 		R15:    uint32(entry),
-		VFP:    make([]uint64, 32),
 		Memory: mem,
 		Server: rpc.NewServer(),
 		ns:     !secure,
@@ -343,6 +345,5 @@ func Equal(a, b *ExecCtx) bool {
 		a.SPSR == b.SPSR &&
 		a.FPSCR == b.FPSCR &&
 		a.FPEXC == b.FPEXC &&
-		slices.Equal(a.VFP, b.VFP) &&
-		slices.Equal(a.in, b.in))
+		a.VFP == b.VFP)
 }

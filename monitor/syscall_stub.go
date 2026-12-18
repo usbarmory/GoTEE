@@ -21,5 +21,5 @@ func (ctx *ExecCtx) A1() uint
 func (ctx *ExecCtx) A2() uint
 
 // Ret sets the return value for GoTEE secure monitor calls updating the
-// relevant execution context registers, including its Shadow if present.
+// relevant execution context registers.
 func (ctx *ExecCtx) Ret(val interface{})

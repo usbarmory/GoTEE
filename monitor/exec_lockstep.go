@@ -6,6 +6,7 @@
 package monitor
 
 import (
+	"bytes"
 	"errors"
 )
 
@@ -15,6 +16,9 @@ import (
 func (ctx *ExecCtx) Clone() (shadow *ExecCtx) {
 	s := *ctx
 	s.Handler = nil
+	s.Shadow = nil
+	s.in = nil
+	s.out = nil
 
 	return &s
 }
@@ -35,6 +39,54 @@ func (shadow *ExecCtx) lockstep(primary *ExecCtx) (err error) {
 
 	if !Equal(primary, shadow) {
 		return errors.New("lockstep failure")
+	}
+
+	return
+}
+
+// sync propagates to the shadow execution context any register change applied
+// to the primary one after lockstep(), (e.g. by its Handler).
+//
+// As both contexts are verified to be Equal() before the primary Handler is
+// invoked, any difference at this point is introduced exclusively by the
+// monitor and must be mirrored, regardless of how the Handler applied it.
+func (shadow *ExecCtx) sync(primary *ExecCtx) {
+	s := *primary
+
+	// preserve shadow specific fields
+	s.MMU = shadow.MMU
+	s.Handler = shadow.Handler
+	s.Shadow = nil
+	s.in = nil
+	s.out = nil
+
+	*shadow = s
+}
+
+// Peek reads execution context memory, at a given offset, into buf. When a
+// Shadow is present the same memory is read from it as well and an error is
+// returned in case of mismatch.
+func (ctx *ExecCtx) Peek(off int, buf []byte) (err error) {
+	if ctx.MMU != nil {
+		ctx.MMU()
+	}
+
+	ctx.Memory.Read(ctx.Memory.Start(), off, buf)
+
+	if ctx.Shadow == nil {
+		return
+	}
+
+	shadow := make([]byte, len(buf))
+	err = ctx.Shadow.Peek(off, shadow)
+
+	// undo potential switch made by Peek
+	if ctx.MMU != nil {
+		ctx.MMU()
+	}
+
+	if err == nil && !bytes.Equal(buf, shadow) {
+		return errors.New("lockstep failure (memory)")
 	}
 
 	return

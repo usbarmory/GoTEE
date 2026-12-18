@@ -71,10 +71,13 @@ func (ctx *ExecCtx) Recv() (err error) {
 
 	buf := make([]byte, n)
 
-	ctx.Memory.Read(ctx.Memory.Start(), off, buf)
+	if err = ctx.Peek(off, buf); err != nil {
+		return
+	}
+
 	ctx.in = append(ctx.in, buf...)
 
-	return nil
+	return
 }
 
 // Flush handles syscall.Read() as received from the execution context, the

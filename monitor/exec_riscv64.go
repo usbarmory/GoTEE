@@ -18,7 +18,6 @@ import (
 	"fmt"
 	"net/rpc"
 	"runtime"
-	"slices"
 	"strings"
 	"sync"
 
@@ -257,6 +256,10 @@ func (ctx *ExecCtx) Run() (err error) {
 			}
 		}
 
+		if ctx.Shadow != nil {
+			ctx.Shadow.sync(ctx)
+		}
+
 		runtime.Gosched()
 	}
 
@@ -347,6 +350,5 @@ func Equal(a, b *ExecCtx) bool {
 		a.X31 == b.X31 &&
 		a.PC == b.PC &&
 		a.MCAUSE == b.MCAUSE &&
-		a.F == b.F &&
-		slices.Equal(a.in, b.in))
+		a.F == b.F)
 }

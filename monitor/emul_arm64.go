@@ -41,17 +41,11 @@ func (ctx *ExecCtx) EmulateIDReg() bool {
 	rt := insn & 0x1f
 	val := read()
 
-	for _, c := range []*ExecCtx{ctx, ctx.Shadow} {
-		if c == nil {
-			continue
-		}
-
-		if rt != 31 {
-			(*[31]uint64)(unsafe.Pointer(&c.R0))[rt] = val
-		}
-
-		c.PC += 4
+	if rt != 31 {
+		(*[31]uint64)(unsafe.Pointer(&ctx.R0))[rt] = val
 	}
+
+	ctx.PC += 4
 
 	return true
 }
