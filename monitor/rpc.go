@@ -39,22 +39,6 @@ func (ctx *ExecCtx) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// Poke writes buffer contents to the execution context memory, including its
-// Shadow if present, at a given offset.
-func (ctx *ExecCtx) Poke(off int, buf []byte) {
-	if ctx.MMU != nil {
-		ctx.MMU()
-	}
-
-	addr := ctx.Memory.Start()
-	ctx.Memory.Write(addr, off, buf)
-
-	if ctx.Shadow != nil {
-		ctx.Shadow.Poke(off, buf)
-		ctx.MMU()
-	}
-}
-
 // Close has no effect.
 func (ctx *ExecCtx) Close() error {
 	return nil

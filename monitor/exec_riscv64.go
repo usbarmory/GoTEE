@@ -3,8 +3,8 @@
 // Use of this source code is governed by the license
 // that can be found in the LICENSE file.
 
-// Package monitor provides supervisor support for RISC-V (RV64) TamaGo unikernels to
-// allow scheduling of isolated supervisor executables.
+// Package monitor provides supervisor support for RISC-V (RV64) TamaGo
+// unikernels to allow scheduling of isolated supervisor executables.
 //
 // Protection is enforced through a combination of PMP configuration and RV64
 // privilege modes.
@@ -15,6 +15,7 @@
 package monitor
 
 import (
+	"errors"
 	"fmt"
 	"net/rpc"
 	"runtime"
@@ -236,6 +237,10 @@ func (ctx *ExecCtx) Run() (err error) {
 	ctx.stopped = make(chan struct{})
 	defer close(ctx.stopped)
 
+	if ctx.Shadow != nil && (ctx.MMU == nil || ctx.Shadow.MMU == nil) {
+		return errors.New("lockstep requires MMU on primary and shadow contexts")
+	}
+
 	for ctx.run {
 		if err = ctx.Schedule(); err != nil {
 			break
@@ -284,6 +289,10 @@ func (ctx *ExecCtx) Done() chan struct{} {
 //
 // Any additional peripheral restrictions are up to the caller.
 func Load(entry uint, mem *dma.Region, secure bool) (ctx *ExecCtx, err error) {
+	if mem == nil {
+		return nil, errors.New("invalid instance")
+	}
+
 	ctx = &ExecCtx{
 		PC:     uint64(entry),
 		Memory: mem,

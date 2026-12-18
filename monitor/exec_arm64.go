@@ -203,6 +203,10 @@ func (ctx *ExecCtx) Run() (err error) {
 	ctx.stopped = make(chan struct{})
 	defer close(ctx.stopped)
 
+	if ctx.Shadow != nil && (ctx.MMU == nil || ctx.Shadow.MMU == nil) {
+		return errors.New("lockstep requires MMU on primary and shadow contexts")
+	}
+
 	for ctx.run {
 		if err = ctx.Schedule(); err != nil {
 			break
@@ -256,6 +260,10 @@ func (ctx *ExecCtx) Done() chan struct{} {
 func Load(entry uint, mem *dma.Region, secure bool) (ctx *ExecCtx, err error) {
 	if !secure {
 		return nil, errors.New("unimplemented")
+	}
+
+	if mem == nil {
+		return nil, errors.New("invalid instance")
 	}
 
 	ctx = &ExecCtx{

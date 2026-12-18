@@ -42,5 +42,4 @@ func (ctx *ExecCtx) Ret(val interface{}) {
 	}
 
 	ctx.X10 = x10
-
 }

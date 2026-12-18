@@ -69,6 +69,9 @@ func (ctx *ExecCtx) Done() chan struct{}
 // Load returns an execution context initialized for the argument entry point
 // and memory region
 //
+// ARM: the cpu flag is only present on GOARCH=arm, other architectures omit
+// it.
+//
 // ARM: the secure flag controls whether the context belongs to a secure
 // partition (e.g. TrustZone Secure World) or a non-secure one (e.g.  TrustZone
 // Normal World). In case of a non-secure execution context, the memory is
@@ -78,7 +81,7 @@ func (ctx *ExecCtx) Done() chan struct{}
 // (e.g. TrustZone).
 //
 // RISC-V: any additional peripheral restrictions are up to the caller.
-func Load(entry uint, mem *dma.Region, secure bool) (ctx *ExecCtx, err error)
+func Load(entry uint, cpu *arm.CPU, mem *dma.Region, secure bool) (ctx *ExecCtx, err error)
 
 // Equal returns whether a and b holds the same register state.
 func Equal(a, b *ExecCtx) bool

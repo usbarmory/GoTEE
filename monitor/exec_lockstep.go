@@ -63,6 +63,22 @@ func (shadow *ExecCtx) sync(primary *ExecCtx) {
 	*shadow = s
 }
 
+// Poke writes buffer contents to the execution context memory, including its
+// Shadow if present, at a given offset.
+func (ctx *ExecCtx) Poke(off int, buf []byte) {
+	if ctx.MMU != nil {
+		ctx.MMU()
+	}
+
+	addr := ctx.Memory.Start()
+	ctx.Memory.Write(addr, off, buf)
+
+	if ctx.Shadow != nil {
+		ctx.Shadow.Poke(off, buf)
+		ctx.MMU()
+	}
+}
+
 // Peek reads execution context memory, at a given offset, into buf. When a
 // Shadow is present the same memory is read from it as well and an error is
 // returned in case of mismatch.
@@ -81,9 +97,7 @@ func (ctx *ExecCtx) Peek(off int, buf []byte) (err error) {
 	err = ctx.Shadow.Peek(off, shadow)
 
 	// undo potential switch made by Peek
-	if ctx.MMU != nil {
-		ctx.MMU()
-	}
+	ctx.MMU()
 
 	if err == nil && !bytes.Equal(buf, shadow) {
 		return errors.New("lockstep failure (memory)")

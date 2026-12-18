@@ -4,7 +4,7 @@
 // that can be found in the LICENSE file.
 
 // Package monitor provides supervisor support for ARM TamaGo unikernels to
-// allow scheduling of Secure user mode or NonSecure system mode executables,
+// allow scheduling of Secure user mode or NonSecure system mode executables.
 //
 // Protection is enforced through a combination of ARM processor modes and
 // security extensions (e.g. TrustZone).
@@ -213,6 +213,10 @@ func (ctx *ExecCtx) Run() (err error) {
 	ctx.stopped = make(chan struct{})
 	defer close(ctx.stopped)
 
+	if ctx.Shadow != nil && (ctx.MMU == nil || ctx.Shadow.MMU == nil) {
+		return errors.New("lockstep requires MMU on primary and shadow contexts")
+	}
+
 	ap := arm.TTE_AP_001
 
 	if !ctx.ns {
@@ -286,6 +290,10 @@ func (ctx *ExecCtx) Done() chan struct{} {
 // The caller is responsible for any other required MMU configuration (see
 // arm.ConfigureMMU()) or additional peripheral restrictions (e.g. TrustZone).
 func Load(entry uint, cpu *arm.CPU, mem *dma.Region, secure bool) (ctx *ExecCtx, err error) {
+	if cpu == nil || mem == nil {
+		return nil, errors.New("invalid instance")
+	}
+
 	ctx = &ExecCtx{
 		CPU:    cpu,
 		R15:    uint32(entry),
