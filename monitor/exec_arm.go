@@ -3,8 +3,11 @@
 // Use of this source code is governed by the license
 // that can be found in the LICENSE file.
 
-// Package monitor provides supervisor support for TamaGo unikernels to allow
-// scheduling of Secure user mode or NonSecure system mode executables.
+// Package monitor provides supervisor support for ARM TamaGo unikernels to
+// allow scheduling of Secure user mode or NonSecure system mode executables,
+//
+// Protection is enforced through a combination of ARM processor modes and
+// security extensions (e.g. TrustZone).
 //
 // This package is only meant to be used with `GOOS=tamago GOARCH=arm` as
 // supported by the TamaGo framework for bare metal Go, see
@@ -21,9 +24,7 @@ import (
 	"sync"
 
 	"github.com/usbarmory/tamago/arm"
-	"github.com/usbarmory/tamago/arm/tzc380"
 	"github.com/usbarmory/tamago/dma"
-	"github.com/usbarmory/tamago/soc/nxp/imx6ul"
 )
 
 var (
@@ -50,22 +51,6 @@ func prefetchAbortMonitor()
 func dataAbortMonitor()
 func irqMonitor()
 func fiqMonitor()
-
-func init() {
-	imx6ul.CSU.Init()
-	imx6ul.TZASC.Init()
-
-	if !imx6ul.Native {
-		return
-	}
-
-	tzcAttr := (1 << tzc380.SP_SW_RD) | (1 << tzc380.SP_SW_WR)
-
-	// redundant enforcement of Region 0 (entire memory space) defaults
-	if err := imx6ul.TZASC.EnableRegion(0, 0, 0, tzcAttr); err != nil {
-		panic("could not set TZASC defaults")
-	}
-}
 
 // Exec allows execution of an executable in Secure user mode or NonSecure
 // system mode. The execution is isolated from the invoking Go runtime,
@@ -111,6 +96,8 @@ type ExecCtx struct {
 	FPSCR uint32
 	FPEXC uint32
 
+	// CPU is the ARM CPU instance
+	CPU *arm.CPU
 	// Memory is the executable allocated RAM
 	Memory *dma.Region
 
@@ -191,7 +178,7 @@ func (ctx *ExecCtx) Schedule() (err error) {
 	defer mux.Unlock()
 
 	// set monitor handlers
-	imx6ul.ARM.SetVectorTable(monitorVectorTable)
+	ctx.CPU.SetVectorTable(monitorVectorTable)
 
 	// reconfigure MMU as needed
 	if ctx.MMU != nil {
@@ -202,7 +189,7 @@ func (ctx *ExecCtx) Schedule() (err error) {
 	Exec(ctx)
 
 	// restore default handlers
-	imx6ul.ARM.SetVectorTable(systemVectorTable)
+	ctx.CPU.SetVectorTable(systemVectorTable)
 
 	mode, _ := ctx.Mode()
 
@@ -234,7 +221,7 @@ func (ctx *ExecCtx) Run() (err error) {
 	}
 
 	// Set privilege level and domain access
-	imx6ul.ARM.SetAccessPermissions(
+	ctx.CPU.SetAccessPermissions(
 		uint32(ctx.Memory.Start()), uint32(ctx.Memory.End()),
 		ap, ctx.Domain,
 	)
@@ -295,8 +282,9 @@ func (ctx *ExecCtx) Done() chan struct{} {
 //
 // The caller is responsible for any other required MMU configuration (see
 // arm.ConfigureMMU()) or additional peripheral restrictions (e.g. TrustZone).
-func Load(entry uint, mem *dma.Region, secure bool) (ctx *ExecCtx, err error) {
+func Load(entry uint, cpu *arm.CPU, mem *dma.Region, secure bool) (ctx *ExecCtx, err error) {
 	ctx = &ExecCtx{
+		CPU:    cpu,
 		R15:    uint32(entry),
 		VFP:    make([]uint64, 32),
 		Memory: mem,
@@ -315,15 +303,6 @@ func Load(entry uint, mem *dma.Region, secure bool) (ctx *ExecCtx, err error) {
 		ctx.Handler = NonSecureHandler
 	}
 
-	tzcAttr := (1 << tzc380.SP_NW_RD) | (1 << tzc380.SP_NW_WR)
-
-	if ctx.ns && imx6ul.Native {
-		// allow NonSecure World R/W access to its own memory
-		if err = imx6ul.TZASC.EnableRegion(1, uint32(mem.Start()), uint32(mem.Size()), tzcAttr); err != nil {
-			return
-		}
-	}
-
 	// set all mask bits
 	ctx.SPSR = (0b111 << 6)
 	flags := arm.MemoryRegion
@@ -337,7 +316,7 @@ func Load(entry uint, mem *dma.Region, secure bool) (ctx *ExecCtx, err error) {
 		ctx.SPSR |= arm.USR_MODE
 	}
 
-	imx6ul.ARM.SetAttributes(uint32(mem.Start()), uint32(mem.End()), flags)
+	ctx.CPU.SetAttributes(uint32(mem.Start()), uint32(mem.End()), flags)
 
 	return
 }

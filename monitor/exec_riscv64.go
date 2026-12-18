@@ -3,8 +3,11 @@
 // Use of this source code is governed by the license
 // that can be found in the LICENSE file.
 
-// Package monitor provides supervisor support for TamaGo unikernels to allow
-// scheduling of isolated supervisor executables.
+// Package monitor provides supervisor support for RISC-V (RV64) TamaGo unikernels to
+// allow scheduling of isolated supervisor executables.
+//
+// Protection is enforced through a combination of PMP configuration and RV64
+// privilege modes.
 //
 // This package is only meant to be used with `GOOS=tamago GOARCH=riscv64` as
 // supported by the TamaGo framework for bare metal Go, see
