@@ -284,9 +284,9 @@ func (ctx *ExecCtx) Done() chan struct{} {
 // secure partition (e.g. TrustZone Secure World) or a non-secure one (e.g.
 // TrustZone Normal World).
 //
-// In case of a non-secure execution context, the caller must previously
-// configured its memory as NonSecure by means of MMU NS bit and memory
-// controller region configuration.
+// In case of a non-secure execution context, the memory is configured as
+// NonSecure by means of MMU NS bit, memory controller region configuration
+// must be previously configured by the caller.
 //
 // The caller is responsible for any other required MMU configuration (see
 // arm.ConfigureMMU()) or additional peripheral restrictions (e.g. TrustZone).
